@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Young Automotive — Vendor Portals (Mock POC)</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 24px; }
+  .portal-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; text-decoration: none; color: var(--text);
+    display: block; transition: box-shadow 0.15s, transform 0.15s;
+  }
+  .portal-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,0.08); transform: translateY(-2px); }
+  .swatch { width: 34px; height: 34px; border-radius: 8px; margin-bottom: 12px; }
+  .portal-card h3 { margin: 0 0 4px; font-size: 16px; }
+  .portal-card p { margin: 0; font-size: 12.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="topbar" style="background:#1c2333;">
+  <div>
+    <div class="brand">Young Automotive Group</div>
+    <div class="tag">Vendor Platform Mock POC — for dashboard/integration testing only</div>
+  </div>
+</div>
+
+<div class="container">
+  <h1 style="margin-bottom:2px;">Mock Vendor Portals</h1>
+  <p style="color:var(--muted); font-size:13.5px; margin-top:0;">
+    These six portals simulate CollisionLink, PartsTrader, CCC, OPRA, RepairLink, and PartsBridge
+    so the ingestion pipeline and dashboard can be built and tested without live vendor credentials.
+    Any non-empty username/password logs you in.
+  </p>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="api-note">
+    Each portal also exposes a JSON endpoint for your ingestion layer to poll, e.g.
+    <code>POST /api/collisionlink/login</code> → token, then
+    <code>GET /api/collisionlink/quotes</code> with <code>Authorization: Bearer &lt;token&gt;</code>.
+    Unauthenticated schema preview: <code>GET /api/collisionlink/schema-sample</code>.
+  </div>
+</div>
+
+<script>
+const colors = {
+  collisionlink: '#2f5aff',
+  partstrader: '#0f9d58',
+  ccc: '#8a2be2',
+  opra: '#e8590c',
+  repairlink: '#c2185b',
+  partsbridge: '#0891b2',
+};
+
+fetch('/api/vendors').then(r => r.json()).then(vendors => {
+  const grid = document.getElementById('grid');
+  vendors.forEach(v => {
+    const a = document.createElement('a');
+    a.className = 'portal-card';
+    a.href = `/${v.key}/login.html`;
+    a.innerHTML = `
+      <div class="swatch" style="background:${colors[v.key] || '#333'}"></div>
+      <h3>${v.name}</h3>
+      <p>Mock login &amp; dashboard →</p>
+    `;
+    grid.appendChild(a);
+  });
+});
+</script>
+</body>
+</html>

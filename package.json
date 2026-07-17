@@ -1,0 +1,15 @@
+{
+  "name": "vendor-mock-poc",
+  "version": "1.0.0",
+  "description": "Local mock of 6 vendor platforms (CollisionLink, PartsTrader, CCC, OPRA, RepairLink, PartsBridge) for dashboard/integration POC",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.22.2"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

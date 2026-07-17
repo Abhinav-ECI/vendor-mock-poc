@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>CollisionLink — Dashboard (Mock)</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="topbar" style="background:#2f5aff;">
+  <div>
+    <div class="brand">CollisionLink</div>
+    <div class="tag">Quotes &amp; Orders — mock dashboard</div>
+  </div>
+  <div>
+    <span id="whoami" style="font-size:13px; margin-right:14px;"></span>
+    <button onclick="logout()">Log out</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="summary-row" id="summary"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Type</th><th>Status</th><th>Vehicle</th><th>Part</th>
+        <th>Salesperson</th><th>Destination</th><th>Amount</th><th>Age (min)</th><th>SLA</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <div class="api-note">
+    This data is served from <code>GET /api/collisionlink/quotes</code> (Bearer token auth) — point your
+    ingestion pipeline at this endpoint to build/test the centralized dashboard.
+  </div>
+</div>
+
+<script>
+const token = localStorage.getItem('collisionlink_token');
+const username = localStorage.getItem('collisionlink_username');
+if (!token) window.location.href = '/collisionlink/login.html';
+
+document.getElementById('whoami').textContent = username ? `Signed in as ${username}` : '';
+
+function logout() {
+  localStorage.removeItem('collisionlink_token');
+  localStorage.removeItem('collisionlink_username');
+  window.location.href = '/collisionlink/login.html';
+}
+
+async function load() {
+  const res = await fetch('/api/collisionlink/quotes', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    logout();
+    return;
+  }
+  const data = await res.json();
+  renderSummary(data.records);
+  renderRows(data.records);
+}
+
+function renderSummary(records) {
+  const total = records.length;
+  const open = records.filter(r => r.status !== 'Fulfilled' && r.status !== 'Closed').length;
+  const breached = records.filter(r => r.slaBreached).length;
+  const totalValue = records.reduce((s, r) => s + r.amount, 0);
+  const summary = document.getElementById('summary');
+  summary.innerHTML = `
+    <div class="summary-card"><div class="num">${total}</div><div class="label">Total quotes/orders</div></div>
+    <div class="summary-card"><div class="num">${open}</div><div class="label">Open / in progress</div></div>
+    <div class="summary-card"><div class="num" style="color:${breached ? '#dc2626' : '#166534'}">${breached}</div><div class="label">SLA breaches</div></div>
+    <div class="summary-card"><div class="num">$${totalValue.toLocaleString(undefined, {maximumFractionDigits:0})}</div><div class="label">Total value</div></div>
+  `;
+}
+
+function renderRows(records) {
+  const tbody = document.getElementById('rows');
+  tbody.innerHTML = records.map(r => `
+    <tr>
+      <td>${r.id}</td>
+      <td>${r.type}</td>
+      <td><span class="badge badge-${r.status}">${r.status}</span></td>
+      <td>${r.vehicleMake}</td>
+      <td>${r.partDescription}</td>
+      <td>${r.salesperson}</td>
+      <td>${r.destination}</td>
+      <td>$${r.amount.toFixed(2)}</td>
+      <td>${r.ageMinutes}</td>
+      <td class="${r.slaBreached ? 'sla-breach' : 'sla-ok'}">${r.slaWindowMinutes}m ${r.slaBreached ? '⚠ breached' : 'ok'}</td>
+    </tr>
+  `).join('');
+}
+
+load();
+</script>
+</body>
+</html>

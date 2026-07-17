@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>CCC Intelligent Solutions — Dashboard (Mock)</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="topbar" style="background:#8a2be2;">
+  <div>
+    <div class="brand">CCC Intelligent Solutions</div>
+    <div class="tag">Quotes &amp; Orders — mock dashboard</div>
+  </div>
+  <div>
+    <span id="whoami" style="font-size:13px; margin-right:14px;"></span>
+    <button onclick="logout()">Log out</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="summary-row" id="summary"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Type</th><th>Status</th><th>Vehicle</th><th>Part</th>
+        <th>Salesperson</th><th>Destination</th><th>Amount</th><th>Age (min)</th><th>SLA</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <div class="api-note">
+    This data is served from <code>GET /api/ccc/quotes</code> (Bearer token auth) — point your
+    ingestion pipeline at this endpoint to build/test the centralized dashboard.
+  </div>
+</div>
+
+<script>
+const token = localStorage.getItem('ccc_token');
+const username = localStorage.getItem('ccc_username');
+if (!token) window.location.href = '/ccc/login.html';
+
+document.getElementById('whoami').textContent = username ? `Signed in as ${username}` : '';
+
+function logout() {
+  localStorage.removeItem('ccc_token');
+  localStorage.removeItem('ccc_username');
+  window.location.href = '/ccc/login.html';
+}
+
+async function load() {
+  const res = await fetch('/api/ccc/quotes', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    logout();
+    return;
+  }
+  const data = await res.json();
+  renderSummary(data.records);
+  renderRows(data.records);
+}
+
+function renderSummary(records) {
+  const total = records.length;
+
+  const open = records.filter(
+    r => r.status !== 'Fulfilled' && r.status !== 'Closed'
+  ).length;
+
+  const breached = records.filter(r => r.slaBreached).length;
+
+  const totalValue = records.reduce(
+    (sum, record) => sum + record.amount,
+    0
+  );
+
+  const recordsWithResponseTime = records.filter(
+    r => Number.isFinite(r.responseTimeMinutes)
+  );
+
+  const averageResponseTime = recordsWithResponseTime.length
+    ? recordsWithResponseTime.reduce(
+        (sum, record) => sum + record.responseTimeMinutes,
+        0
+      ) / recordsWithResponseTime.length
+    : 0;
+
+  const fulfilledRecords = records.filter(
+    r => Number.isFinite(r.fulfillmentTimeMinutes)
+  );
+
+  const averageFulfillmentTime = fulfilledRecords.length
+    ? fulfilledRecords.reduce(
+        (sum, record) => sum + record.fulfillmentTimeMinutes,
+        0
+      ) / fulfilledRecords.length
+    : 0;
+
+  const summary = document.getElementById('summary');
+
+  summary.innerHTML = `
+    <div class="summary-card">
+      <div class="num">${total}</div>
+      <div class="label">Total quotes/orders</div>
+    </div>
+
+    <div class="summary-card">
+      <div class="num">${open}</div>
+      <div class="label">Open / in progress</div>
+    </div>
+
+    <div class="summary-card">
+      <div
+        class="num"
+        style="color:${breached ? '#dc2626' : '#166534'}"
+      >
+        ${breached}
+      </div>
+      <div class="label">SLA breaches</div>
+    </div>
+
+    <div class="summary-card">
+      <div class="num">
+        $${totalValue.toLocaleString(undefined, {
+          maximumFractionDigits: 0
+        })}
+      </div>
+      <div class="label">Total value</div>
+    </div>
+
+    <div class="summary-card">
+      <div class="num">${formatDuration(
+        Math.round(averageResponseTime)
+      )}</div>
+      <div class="label">Average response time</div>
+    </div>
+
+    <div class="summary-card">
+      <div class="num">${formatDuration(
+        Math.round(averageFulfillmentTime)
+      )}</div>
+      <div class="label">Average fulfillment time</div>
+    </div>
+  `;
+}
+
+function formatDateTime(value) {
+  if (!value) return '—';
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(new Date(value));
+}
+
+function formatDuration(minutes) {
+  if (minutes === null || minutes === undefined) return '—';
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours === 0) {
+    return `${remainingMinutes}m`;
+  }
+
+  return `${hours}h ${remainingMinutes}m`;
+}
+
+function renderRows(records) {
+  const tbody = document.getElementById('rows');
+
+  tbody.innerHTML = records.map(r => `
+    <tr>
+      <td>${r.id}</td>
+      <td>${r.type}</td>
+
+      <td>
+        <span class="badge badge-${r.status}">
+          ${r.status}
+        </span>
+      </td>
+
+      <td>${r.vehicleMake}</td>
+      <td>${r.partDescription}</td>
+      <td>${r.salesperson}</td>
+      <td>${r.destination}</td>
+      <td>$${r.amount.toFixed(2)}</td>
+
+      <td class="time-cell">
+        ${formatDateTime(r.createdAt)}
+      </td>
+
+      <td class="time-cell">
+        ${formatDateTime(r.acknowledgedAt)}
+      </td>
+
+      <td>
+        ${formatDuration(r.responseTimeMinutes)}
+      </td>
+
+      <td class="time-cell">
+        ${formatDateTime(r.fulfilledAt)}
+      </td>
+
+      <td>
+        ${formatDuration(r.ageMinutes)}
+      </td>
+
+      <td class="${r.slaBreached ? 'sla-breach' : 'sla-ok'}">
+        ${r.slaWindowMinutes}m
+        ${r.slaBreached ? '⚠ breached' : '✓ ok'}
+      </td>
+    </tr>
+  `).join('');
+}
+
+load();
+</script>
+</body>
+</html>
