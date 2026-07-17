@@ -110,3 +110,45 @@ streamlit run streamlit_app.py
 ```
 
 Open the URL printed by Streamlit (usually http://localhost:8501).
+
+## Deploying the Express server (quick POC)
+
+If you want to run the existing `server.js` (no code changes) as a public POC, Render is the easiest option — it runs Node apps as a web service.
+
+1. Push this repo to GitHub.
+2. Create a free account on https://render.com.
+3. In Render, choose "New" → "Web Service" and connect your GitHub repo.
+4. Render will detect Node. Use the defaults or set the build/start commands:
+
+```bash
+Build command: npm install
+Start command: node server.js
+```
+
+5. (Optional) You can import the `render.yaml` file in the repo to prefill service settings.
+
+Alternatives: Render runs the Express app unchanged. If you prefer serverless functions (Vercel/Netlify) I can convert the endpoints into serverless handlers instead.
+
+### Deploying to Netlify (static site + serverless API)
+
+This repo already contains a Netlify function that exposes the same `/api/*` endpoints
+using the mock generator: see `netlify/functions/api.js` and `netlify.toml`.
+
+Steps:
+
+1. Push this repo to GitHub.
+2. In Netlify, choose "New site from Git" and connect your GitHub repo.
+3. For build settings, set `Publish directory` to `public` and `Functions directory` to `netlify/functions`.
+  - No build command is necessary unless you add one.
+4. Deploy the site. Your static pages will be served from the site root, and the API will be available at:
+
+```
+GET https://<your-site>.netlify.app/api/vendors
+POST https://<your-site>.netlify.app/api/<vendor>/login
+GET  https://<your-site>.netlify.app/api/<vendor>/quotes
+GET  https://<your-site>.netlify.app/api/<vendor>/schema-sample
+```
+
+Notes:
+- The Netlify function keeps in-memory datasets and sessions for warm instances — this is fine for POC but not durable.
+- If you want the Express app unchanged (no serverless conversion), use Render/Railway instead.
